@@ -1,0 +1,29 @@
+name: Compiler iPhone
+on: workflow_dispatch
+jobs:
+  build:
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: unzip -o '*.zip'
+      - run: npm install
+      - run: npm run build:web
+      - run: npx cap add ios
+      - run: |
+          P=ios/App/App/Info.plist
+          plutil -replace NSCameraUsageDescription -string "Filmer" $P
+          plutil -replace NSMicrophoneUsageDescription -string "Enregistrer le son" $P
+          plutil -replace NSPhotoLibraryUsageDescription -string "Importer une video" $P
+      - run: npx cap sync ios
+      - run: |
+          xcodebuild -workspace ios/App/App.xcworkspace -scheme App -configuration Release -destination 'generic/platform=iOS' -archivePath $PWD/build/app.xcarchive CODE_SIGNING_ALLOWED=NO archive
+          mkdir Payload
+          cp -R build/app.xcarchive/Products/Applications/App.app Payload/
+          zip -qr Camescope97-unsigned.ipa Payload
+      - uses: actions/upload-artifact@v4
+        with:
+          name: IPA
+          path: Camescope97-unsigned.ipa
